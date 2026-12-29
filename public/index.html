@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Recipe Tracker</title>
+<meta name="description" content="Turn a photo of a recipe into clean, printable Markdown.">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<div class="topbar">
+  <button id="back" class="btn sm" type="button" hidden>← Recipes</button>
+  <button id="theme" class="btn round" type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg></button>
+</div>
+
+<main class="wrap">
+  <section id="capture">
+    <header>
+      <div class="eyebrow"><span class="dot" aria-hidden="true"></span>Recipe Tracker</div>
+      <h1><span class="word"><span>From</span></span> <span class="word"><span>photo</span></span> <span class="word"><span>to</span></span> <span class="word"><span><em>recipe</em></span></span></h1>
+    </header>
+
+    <h2>Photos</h2>
+    <div id="drop" class="drop">
+      <ul id="thumbs" class="thumbs" hidden></ul>
+      <div class="row">
+        <button id="take" class="btn" type="button">Take a photo</button>
+        <button id="choose" class="btn" type="button">Choose photos</button>
+        <button id="read" class="btn pri" type="button" hidden>Read recipe</button>
+      </div>
+      <p id="hint" class="mut sm">Up to 4 photos of one recipe. You can also drop or paste them here.</p>
+      <input id="camera" type="file" accept="image/*" capture="environment" aria-label="Take a photo" hidden>
+      <input id="files" type="file" accept="image/*" multiple aria-label="Choose photos" hidden>
+    </div>
+    <p id="status" class="status" role="status"></p>
+    <p class="mut sm">No photo? <button id="blank" class="link" type="button">Type a recipe in</button></p>
+
+    <div id="recipes" hidden>
+      <h2>Your recipes</h2>
+      <ul id="list" class="list"></ul>
+      <p class="mut sm">Kept in this browser only. Download the ones you want to keep for good.</p>
+    </div>
+    <p id="storage" class="notice" hidden>This browser isn't letting the site save. Download recipes before you close the page.</p>
+  </section>
+
+  <section id="editor" hidden>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <div class="cols">
+      <aside id="originals" hidden>
+        <h2>Original</h2>
+        <div id="photos"></div>
+      </aside>
+      <div class="sheet">
+        <div class="tabs" role="tablist" aria-label="Recipe view">
+          <button role="tab" id="tab-edit" aria-controls="pane-edit" aria-selected="true" type="button">Edit</button>
+          <button role="tab" id="tab-md" aria-controls="pane-md" aria-selected="false" tabindex="-1" type="button">Markdown</button>
+          <button role="tab" id="tab-view" aria-controls="pane-view" aria-selected="false" tabindex="-1" type="button">Preview</button>
+        </div>
+
+        <form id="pane-edit" role="tabpanel" aria-labelledby="tab-edit" autocomplete="off">
+          <label>Name<input name="title" class="title" placeholder="Untitled recipe"></label>
+          <label>Description<textarea name="description" rows="1"></textarea></label>
+          <div class="facts">
+            <label>Type<input name="type" list="types"></label>
+            <label>Serves<input name="serves"></label>
+            <label>Cook time<input name="cook" placeholder="55 min"></label>
+            <label>Temperature<input name="temp" placeholder="350°F"></label>
+          </div>
+          <label>Ingredients <span class="mut">one per line; start a line with # for a group heading</span><textarea name="ingredients" rows="6"></textarea></label>
+          <label>Directions <span class="mut">one step per line; numbers are added for you</span><textarea name="steps" rows="6"></textarea></label>
+          <label>Notes<textarea name="notes" rows="2"></textarea></label>
+          <label>Source<input name="source"></label>
+          <datalist id="types"><option>Breakfast<option>Bread<option>Main<option>Soup<option>Salad<option>Side<option>Snack<option>Dessert<option>Drink<option>Sauce</datalist>
+        </form>
+        <div id="pane-md" role="tabpanel" aria-labelledby="tab-md" hidden>
+          <textarea id="md" spellcheck="false" aria-label="Recipe as Markdown"></textarea>
+        </div>
+        <article id="pane-view" class="recipe" role="tabpanel" aria-labelledby="tab-view" tabindex="0" hidden></article>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="download" class="btn pri" type="button">Download .md</button>
+      <button id="print" class="btn" type="button">Print</button>
+      <button id="drive" class="btn" type="button">Save to Google Drive</button>
+      <span id="saved" class="mut sm" role="status"></span>
+    </div>
+  </section>
+</main>
+<p id="announce" class="sr" role="status"></p>
+
+<dialog id="crop" aria-label="Crop photo">
+  <div id="crop-stage">
+    <img id="crop-img" alt="Photo being cropped" draggable="false">
+    <div class="shade"><i></i></div>
+    <div id="crop-box">
+      <span data-h="n"></span><span data-h="s"></span><span data-h="w"></span><span data-h="e"></span>
+      <button type="button" data-h="nw" aria-label="Top left corner. Arrow keys move it."></button>
+      <button type="button" data-h="ne" aria-label="Top right corner. Arrow keys move it."></button>
+      <button type="button" data-h="sw" aria-label="Bottom left corner. Arrow keys move it."></button>
+      <button type="button" data-h="se" aria-label="Bottom right corner. Arrow keys move it."></button>
+    </div>
+  </div>
+  <div class="row">
+    <button id="crop-cancel" class="btn" type="button">Cancel</button>
+    <button id="crop-reset" class="btn" type="button">Whole photo</button>
+    <button id="crop-done" class="btn pri" type="button">Done</button>
+  </div>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  // `npm run demo`: runs on your computer with no Cloudflare account.
+  // Photos are never read; every scan returns the same sample recipe.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "recipe-tracker-demo",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": { "DEMO": "1" }
+}

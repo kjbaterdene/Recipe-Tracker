@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "recipe-tracker",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  // Pages, fonts and scripts are static files, which are free and unlimited.
+  // Only /api/* runs Worker code.
+  "assets": {
+    "directory": "./public",
+    "run_worker_first": ["/api/*"]
+  },
+  // Reads the photos. This uses your account's free daily AI allowance, even in local dev.
+  "ai": { "binding": "AI" },
+  // At most 20 readings a minute per visitor. Each recipe is read twice.
+  "ratelimits": [
+    { "name": "SCAN_LIMIT", "namespace_id": "4107", "simple": { "limit": 20, "period": 60 } }
+  ],
+  "vars": { "MODEL": "@cf/google/gemma-4-26b-a4b-it" }
+}

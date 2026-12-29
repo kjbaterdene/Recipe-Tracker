@@ -1,0 +1,14 @@
+{
+  "name": "recipe-tracker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "demo": "wrangler dev --config wrangler.demo.jsonc",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}
