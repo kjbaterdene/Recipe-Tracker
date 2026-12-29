@@ -71,11 +71,16 @@ h2::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 
 .thumb { background: none; border: 0; border-radius: 12px; line-height: 0; }
 
+#login { max-width: 480px; }
+#login label { margin-top: 32px; }
+
 /* Recipe list */
 #recipes { margin-top: 48px; }
 .list { list-style: none; margin-bottom: 14px; }
 .item { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .item > img, .nophoto { flex: none; width: 48px; height: 60px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: var(--card); }
+.nophoto { display: grid; place-items: center; color: var(--muted); }
+.nophoto svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .what { flex: 1; }
 .what strong { display: block; font: 400 24px/1.15 var(--serif); overflow-wrap: anywhere; }
 .note { font-size: 14px; color: var(--muted); }

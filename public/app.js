@@ -1,7 +1,7 @@
-import { emptyRecipe, parseRecipe, toMarkdown, toHtml, recipeKind, unclearCount, fileName, titleCase, fixTitles, markDoubts } from "./recipe.js";
+import { emptyRecipe, parseRecipe, toMarkdown, toHtml, recipeKind, kindIcon, unclearCount, fileName, titleCase, fixTitles, markDoubts } from "./recipe.js";
 import { FULL, isFull, turnCrop, render, strips, cropPhoto } from "./photo.js";
-import { saveRecipe, savePhotos, deleteRecipe, loadRecipes } from "./store.js";
-import { saveToDrive, driveReady, loadDrive } from "./drive.js";
+import { saveRecipe, savePhotos, deletePhotos, deleteRecipe, loadRecipes } from "./store.js";
+import { api, send, password, upload, list, download, erase } from "./cloud.js";
 
 const $ = id => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
@@ -91,13 +91,14 @@ addEventListener("paste", e => {
 });
 
 /* ---------- Recipes: reading in the background, and the saved list ---------- */
-// { id, created, photos, md, notice, error, state: "waiting" | "reading" | "ready" | "failed", seen }
+// { id, created, photos, md, notice, error, state: "waiting" | "reading" | "ready" | "failed", seen,
+//   updated: time of the last edit, synced: the edit Cloudflare has }
 let recipes = [];
 let current = null;   // the one open in the editor
 
 const keep = recipe => saveRecipe(recipe).catch(() => { $("storage").hidden = false; });
 function addRecipe(fields) {
-  const recipe = { id: crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, created: Date.now(), photos: [], md: "", notice: "", error: "", seen: false, ...fields };
+  const recipe = { id: crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, created: Date.now(), updated: Date.now(), photos: [], md: "", notice: "", error: "", seen: false, ...fields };
   recipes.unshift(recipe);
   keep(recipe);
   if (recipe.photos.length) savePhotos(recipe).catch(() => {});
@@ -126,10 +127,7 @@ function pump() {
 async function scan(recipe, count) {
   const images = [];
   for (const p of recipe.photos) images.push(await strips(p, count));
-  const res = await fetch("/api/scan", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ images }), signal: recipe.abort.signal });
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data) throw new Error(data?.error || "Something went wrong. Try again.");
-  return data;
+  return (await api("scan", { ...send("POST", { images }), signal: recipe.abort.signal })).json();
 }
 
 async function read(recipe) {
@@ -158,7 +156,7 @@ async function read(recipe) {
   }
   delete recipe.abort;
   if (!recipes.includes(recipe)) return pump(); // removed while it was being read
-  keep(recipe);
+  touch(recipe);
   $("announce").textContent = recipe.state === "ready" ? `${titleOf(recipe)} is ready to check.` : `A recipe couldn't be read. ${recipe.error}`;
   pump();
 }
@@ -173,7 +171,7 @@ function drawList() {
     const note = { waiting: "Waiting its turn", reading: "Reading…", failed: r.error, ready: r.seen ? new Date(r.created).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "Ready to check" }[r.state];
     const button = (text, onclick, cls = "btn sm") => { const b = make("button", { type: "button", className: cls, textContent: text, onclick }); b.setAttribute("aria-label", `${text}: ${title}`); return b; };
     return make("li", { className: `item ${r.state}${r.state === "ready" && !r.seen ? " new" : ""}` },
-      r.photos[0] ? make("img", { src: r.photos[0], alt: "" }) : make("span", { className: "nophoto" }),
+      r.photos[0] ? make("img", { src: r.photos[0], alt: "" }) : make("span", { className: "nophoto", innerHTML: kindIcon(parseRecipe(r.md).type) }),
       make("div", { className: "what" }, make("strong", { textContent: title }), make("span", { className: "note", textContent: note })),
       make("div", { className: "row" },
         ...(r.state === "ready" ? [button("Open", () => openEditor(r), "btn sm" + (r.seen ? "" : " pri"))] : []),
@@ -186,11 +184,15 @@ function drawList() {
 
 function remove(recipe) {
   const reading = recipe.state === "reading" || recipe.state === "waiting";
-  if (!confirm(reading ? "Stop reading this recipe and remove its photos?" : `Remove ${recipe.md ? titleOf(recipe) : "this recipe"} and its photos from this browser? This can't be undone.`)) return;
+  if (!confirm(reading ? "Stop reading this recipe and remove its photos?" : `Remove ${recipe.md ? titleOf(recipe) : "this recipe"} from Cloudflare and all your devices? This can't be undone.`)) return;
   recipes = recipes.filter(r => r !== recipe);
   recipe.abort?.abort();
-  deleteRecipe(recipe.id).catch(() => {});
+  forget(recipe);
   pump();
+}
+function forget(recipe) {
+  deleteRecipe(recipe.id).catch(() => {});
+  if (recipe.synced) { setErased([...erased(), recipe.id]); syncSoon(0); }
 }
 addEventListener("beforeunload", e => { if (tray.length || recipes.some(r => r.state === "reading" || r.state === "waiting")) e.preventDefault(); });
 
@@ -206,7 +208,7 @@ function setMd(text, from) {
   $("pane-view").dataset.kind = recipeKind(text);
   document.title = titleOf(current) + " · Recipe Tracker";
 }
-const edited = (text, from) => { setMd(text, from); $("saved").textContent = ""; keep(current); };
+const edited = (text, from) => { setMd(text, from); touch(current); };
 const fromForm = () => edited(toMarkdown(Object.fromEntries(new FormData(form))), "form");
 form.oninput = fromForm;
 // Tidy titles once you leave the box, not while you type. The Markdown tab leaves them as written.
@@ -239,16 +241,22 @@ function openEditor(recipe) {
   current = recipe;
   setMd(recipe.md);
   $("notice").textContent = recipe.notice; $("notice").hidden = !recipe.notice;
-  recipe.seen = true;
-  keep(recipe);
+  if (!recipe.seen) { recipe.seen = true; keep(recipe); }
   $("photos").replaceChildren(...recipe.photos.map((src, i) => make("img", { src, alt: `Original photo ${i + 1}` })));
   $("originals").hidden = !recipe.photos.length;
-  $("saved").textContent = "";
+  $("exported").textContent = "";
   $("capture").hidden = true; $("editor").hidden = $("back").hidden = false;
   drawList();
   showTab("edit");
   scrollTo(0, 0);
-  loadDrive();
+}
+// Once a recipe has been checked, its photos and the reminder to compare them have done their job.
+function dropPhotos(recipe) {
+  if (!recipe.photos.length) return;
+  recipe.photos = [];
+  recipe.notice = "";
+  deletePhotos(recipe.id).catch(() => {});
+  keep(recipe);
 }
 const BLANK = toMarkdown(emptyRecipe());
 $("blank").onclick = () => {
@@ -258,7 +266,8 @@ $("blank").onclick = () => {
 };
 $("back").onclick = () => {
   // Don't keep a recipe that was opened to type in and left empty.
-  if (current.md === BLANK && !current.photos.length) { recipes = recipes.filter(r => r !== current); deleteRecipe(current.id).catch(() => {}); }
+  if (current.md === BLANK && !current.photos.length) { recipes = recipes.filter(r => r !== current); forget(current); }
+  dropPhotos(current);
   current = null;
   document.title = "Recipe Tracker";
   $("editor").hidden = $("back").hidden = true; $("capture").hidden = false;
@@ -273,20 +282,87 @@ $("download").onclick = () => {
   const url = URL.createObjectURL(new Blob([current.md], { type: "text/markdown;charset=utf-8" }));
   make("a", { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  $("saved").textContent = `Downloaded ${name}`;
+  $("exported").textContent = `Downloaded ${name}`;
 };
 $("print").onclick = () => print();
-$("drive").onclick = async () => {
-  if (!driveReady()) { $("saved").textContent = "Google Drive isn't set up yet. See the README."; return; }
-  const recipe = current;
-  const say = (...what) => { if (current === recipe) $("saved").replaceChildren(...what); };
-  $("drive").disabled = true;
-  say("Saving to Drive…");
+/* ---------- Saving to Cloudflare ---------- */
+// Every change is kept on this device first, then sent. If sending fails, it's tried again later.
+const erased = () => { try { return JSON.parse(localStorage.getItem("erased") || "[]"); } catch { return []; } };
+const setErased = ids => { try { localStorage.setItem("erased", JSON.stringify([...new Set(ids)])); } catch {} };
+const unsaved = r => r.state === "ready" && r.synced !== r.updated && r.md !== BLANK;
+
+function touch(recipe) {
+  recipe.updated = Math.max(Date.now(), (recipe.updated || 0) + 1);
+  keep(recipe);
+  if (recipe.state === "ready") syncSoon();
+}
+let timer, syncing = false, again = false;
+function syncSoon(ms = 900) {
+  clearTimeout(timer);
+  timer = setTimeout(sync, ms);
+  saySync();
+}
+function saySync(problem = "") {
+  const text = problem || (recipes.some(unsaved) || erased().length ? "Saving…" : "Saved to Cloudflare");
+  for (const el of document.querySelectorAll(".sync")) el.textContent = text;
+}
+
+async function sync() {
+  if (syncing) { again = true; return; }
+  if (!password.get()) return;
+  syncing = true;
   try {
-    const file = await saveToDrive(fileName(recipe.md), recipe.md);
-    say(`Saved ${file.name}. `, make("a", { href: file.webViewLink, target: "_blank", rel: "noopener", textContent: "Open in Drive" }));
-  } catch (e) { say(e.message); }
-  finally { $("drive").disabled = false; }
+    for (const id of erased()) { await erase(id); setErased(erased().filter(x => x !== id)); }
+    for (const r of recipes.filter(unsaved)) {
+      r.synced = await upload(r);
+      if (recipes.includes(r)) keep(r); else setErased([...erased(), r.id]); // removed while it was being sent
+    }
+    await pull();
+    saySync();
+  } catch (e) {
+    saySync(e.status ? `Not saved yet. ${e.message}` : "Not saved to Cloudflare yet, but kept on this device. Check your connection or reload the page.");
+    if (e.status !== 401) { clearTimeout(timer); timer = setTimeout(sync, 30_000); }
+  }
+  syncing = false;
+  if (again) { again = false; syncSoon(0); }
+}
+
+// Brings in what other devices added, changed or removed.
+async function pull() {
+  const remote = new Map((await list()).map(r => [r.id, r.updated]));
+  const local = new Map(recipes.map(r => [r.id, r]));
+  for (const r of recipes) if (r.synced && !unsaved(r) && !remote.has(r.id) && r !== current) { recipes = recipes.filter(x => x !== r); deleteRecipe(r.id).catch(() => {}); }
+  const gone = new Set(erased());
+  const wanted = [...remote].filter(([id, updated]) => !gone.has(id) && (!local.has(id) || (updated > local.get(id).updated && local.get(id) !== current))).map(([id]) => id);
+  for (const row of await download(wanted)) {
+    let r = recipes.find(x => x.id === row.id);
+    if (r && (r === current || r.updated >= row.updated)) continue;
+    if (!r) recipes.push(r = { photos: [], error: "" });
+    Object.assign(r, row, { seen: true, notice: "", state: "ready", synced: row.updated });
+    keep(r);
+  }
+  recipes.sort((a, b) => b.created - a.created);
+  drawList();
+}
+addEventListener("online", () => syncSoon(0));
+document.addEventListener("visibilitychange", () => syncSoon(0)); // send edits when leaving, get news when returning
+
+/* ---------- Password ---------- */
+const showLogin = on => { $("login").hidden = !on; $("app").hidden = on; if (on) $("password").focus(); };
+addEventListener("signed-out", () => { if ($("login").hidden) showLogin(true); });
+$("login").onsubmit = async e => {
+  e.preventDefault();
+  const tried = $("password").value;
+  $("enter").disabled = true;
+  $("login-error").textContent = "";
+  try {
+    await api("recipes", {}, tried);
+    password.set(tried);
+    $("password").value = "";
+    showLogin(false);
+    sync();
+  } catch (e) { $("login-error").textContent = e.status ? e.message : "Can't reach the server. Check your connection."; }
+  $("enter").disabled = false;
 };
 
 /* ---------- Start ---------- */
@@ -296,9 +372,14 @@ try {
   for (const r of saved) if (r.state === "reading" || r.state === "waiting") Object.assign(r, { state: "failed", error: "Interrupted when the page closed." });
   recipes = [...recipes, ...saved];
 } catch { $("storage").hidden = false; }
+for (const r of recipes) {
+  r.updated ??= r.created; // saved by an earlier version
+  if (r.state === "ready" && r.seen) dropPhotos(r);
+}
 // Bring over the single draft that earlier versions kept.
 try {
   const draft = localStorage.getItem("recipe-draft");
   if (draft) { addRecipe({ md: draft, state: "ready", seen: true }); localStorage.removeItem("recipe-draft"); }
 } catch {}
 drawList();
+if (password.get()) { saySync(); sync(); } else showLogin(true);

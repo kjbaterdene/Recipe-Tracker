@@ -1,8 +1,8 @@
 # Recipe Tracker
 
-Photograph a recipe, fix what was hard to read, then print it, download it as Markdown, or save it to Google Drive.
+Photograph a recipe, fix what was hard to read, then print it or download it as Markdown. Recipes are saved in your own Cloudflare account and show up on all your devices.
 
-Photos are shrunk in the browser, read by a vision model on Cloudflare Workers AI, and not stored by this app. Your recipes and their photos are kept only in your browser.
+Photos are shrunk in the browser and read by a vision model on Cloudflare Workers AI. Finished recipes are saved as Markdown in a Cloudflare D1 database. Photos are never stored there: they stay on the device that took them until you've checked the recipe, then they're removed. Each device also keeps a copy, so edits made offline are sent later. If two devices edit the same recipe, the newest edit wins.
 
 You can photograph the next recipe while earlier ones are being read. Two are read at a time and the rest wait their turn.
 
@@ -13,32 +13,25 @@ npm install
 npm run demo
 ```
 
-`demo` needs no account. It doesn't read photos: every scan returns the same sample recipe.
+`demo` needs no account. It doesn't read photos: every scan returns the same sample recipe. The password is `demo`, and its recipes are kept apart in a local database.
 
 To read real photos, sign in to Cloudflare once and use `dev` instead. Local scans use your real daily AI allowance.
 
 ```
 npx wrangler login
+cp .dev.vars.example .dev.vars
 npm run dev
 ```
+
+Once the deployed site is behind Cloudflare Access, `npm run dev` also needs [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/installation) installed.
 
 `npm test` checks the recipe format and the Worker.
 
 ## Deploy
 
-1. `npm run deploy`, or import the repo under **Workers & Pages → Create → Import a repository**.
-2. Open the Worker → **Access → Enable Access**, choose **All traffic**, and allow only your own email. Without this, anyone who finds the address can use up your daily AI allowance.
-
-## Google Drive
-
-Export needs a Google OAuth client ID, which is free.
-
-1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Google Drive API**.
-2. Set up the OAuth consent screen and add the scope `https://www.googleapis.com/auth/drive.file`. While the app is in testing, add yourself as a test user.
-3. Create an **OAuth client ID** of type **Web application**. Under **Authorized JavaScript origins**, add your site's address and `http://localhost:8787`.
-4. Paste the client ID into `public/config.js`. There's no secret to store.
-
-The app can only see files it created in your Drive.
+1. `npm run deploy`, or import the repo under **Workers & Pages → Create → Import a repository**. The database is created on the first deploy.
+2. **Set a password:** open the Worker → **Settings → Variables and Secrets → Add**. Choose type **Secret** and name it `APP_PASSWORD`. Until it's set, the site refuses to read or save anything.
+3. **Turn on Cloudflare Access:** open the Worker → **Access → Enable Access**, choose **All traffic**, and allow only your own email.
 
 ## Effect on the Cloudflare free plan
 
@@ -47,10 +40,11 @@ Limits checked 27 December 2026: [Workers](https://developers.cloudflare.com/wor
 | Resource | Free limit | What this app uses |
 |---|---|---|
 | Page loads (static files) | Unlimited | Everything except scanning |
-| Worker requests | 100,000 a day | 2 per recipe |
+| Worker requests | 100,000 a day | 2 per scan, 1 to save a recipe, 1 each time you open or return to the app |
 | Worker CPU | 10 ms a request | About 1-3 ms for one photo, 5 ms for four (measured on a PC, not on Cloudflare) |
 | Workers AI | 10,000 neurons a day | About 55 per one-photo recipe (measured) |
-| D1, KV, R2 | - | None |
+| D1 storage | 500 MB per database | About 1-2 KB per recipe, so space for well over 100,000 |
+| D1 writes | 100,000 rows a day | 1 or 2 per recipe or edit |
 
 **AI is the only limit that matters: about 180 one-photo recipes a day.** Going over it on the free plan makes scans fail until the reset. It doesn't cost money, and typing, editing and exporting keep working.
 

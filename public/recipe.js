@@ -101,13 +101,14 @@ const KINDS = [
   ["main", /./, '<path d="M7 3v7a2 2 0 0 0 4 0V3M9 3v18M17 3c-2 2-3 5-3 9h3v9"/>'],
 ];
 const kindOf = type => KINDS.find(([, words]) => words.test(type.toLowerCase()));
+export const kindIcon = type => `<svg viewBox="0 0 24 24" aria-hidden="true">${(type ? kindOf(type) : KINDS.at(-1))[2]}</svg>`;
 export const recipeKind = md => kindOf(parseRecipe(md).type)?.[0] || "";
 
 // Covers what recipes use: headings, lists, bold, italics. All other text is escaped, so it can't inject HTML.
 export function toHtml(md) {
   const { type } = parseRecipe(md);
   let html = "", open = "", intro = true;
-  if (type) html = `<div class="kind"><svg viewBox="0 0 24 24" aria-hidden="true">${kindOf(type)[2]}</svg>${esc(type)}</div>`;
+  if (type) html = `<div class="kind">${kindIcon(type)}${esc(type)}</div>`;
   const to = tag => { if (open !== tag) { html += (open ? `</${open}>` : "") + (tag ? `<${tag}>` : ""); open = tag; } };
   for (let l of lines(md)) {
     let m;

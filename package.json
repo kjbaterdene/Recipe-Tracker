@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "demo": "wrangler dev --config wrangler.demo.jsonc",
+    "demo": "wrangler dev --config wrangler.demo.jsonc --persist-to .wrangler/demo",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "test": "node --test"

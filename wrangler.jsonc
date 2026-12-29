@@ -11,6 +11,8 @@
   },
   // Reads the photos. This uses your account's free daily AI allowance, even in local dev.
   "ai": { "binding": "AI" },
+  // Your recipes and photos. No id on purpose: the first deploy creates the database and later ones reuse it.
+  "d1_databases": [{ "binding": "DB", "database_name": "recipe-tracker" }],
   // At most 20 readings a minute per visitor. Each recipe is read twice.
   "ratelimits": [
     { "name": "SCAN_LIMIT", "namespace_id": "4107", "simple": { "limit": 20, "period": 60 } }

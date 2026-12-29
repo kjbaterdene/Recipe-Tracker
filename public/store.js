@@ -1,4 +1,5 @@
-// Recipes and their photos, kept in this browser. Photos sit in their own store so typing doesn't rewrite them.
+// This device's copy of the recipes, so the app opens fast and nothing is lost offline.
+// Photos stay here only until the recipe has been checked, and are never sent to storage. Photos sit in their own store so typing doesn't rewrite them.
 let db;
 const open = () => db ??= new Promise((resolve, reject) => {
   const r = indexedDB.open("recipes", 1);
@@ -13,6 +14,7 @@ async function run(mode, work) {
 }
 export const saveRecipe = ({ photos, ...recipe }) => run("readwrite", r => { r.put(recipe); });
 export const savePhotos = ({ id, photos }) => run("readwrite", (_, p) => { p.put(photos, id); });
+export const deletePhotos = id => run("readwrite", (_, p) => { p.delete(id); });
 export const deleteRecipe = id => run("readwrite", (r, p) => { r.delete(id); p.delete(id); });
 export async function loadRecipes() {
   const [list, keys, photos] = await run("readonly", (r, p) => [r.getAll(), p.getAllKeys(), p.getAll()]);

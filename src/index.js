@@ -1,4 +1,5 @@
 import { PROMPT, SAMPLE } from "./prompt.js";
+import { recipes } from "./recipes.js";
 
 const MAX_PHOTOS = 4, MAX_STRIPS = 16;
 const MAX_BYTES = 6_000_000; // whole request; the page sends well under 4 MB
@@ -8,12 +9,32 @@ const fail = (status, error) => json({ error }, status);
 
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    if (pathname !== "/api/scan") return fail(404, "Not found.");
-    if (request.method !== "POST") return fail(405, "Use POST.");
-    return scan(request, env);
+    const [, , area, ...path] = new URL(request.url).pathname.split("/");
+    if (!env.APP_PASSWORD) return fail(503, "This site has no password set yet. Add the APP_PASSWORD secret in Cloudflare.");
+    if (!passwordOk(request, env)) {
+      const slow = env.SCAN_LIMIT && !(await env.SCAN_LIMIT.limit({ key: "password:" + visitor(request) })).success;
+      return slow ? fail(429, "Too many tries. Wait a minute, then try again.") : fail(401, "That password isn't right.");
+    }
+    try {
+      if (area === "recipes") return await recipes(request, env, path);
+      if (area !== "scan" || path.length) return fail(404, "Not found.");
+      if (request.method !== "POST") return fail(405, "Use POST.");
+      return await scan(request, env);
+    } catch (e) {
+      console.error(e);
+      return fail(500, "Cloudflare couldn't finish that. Try again.");
+    }
   },
 };
+
+const visitor = request => request.headers.get("cf-connecting-ip") || "local";
+
+function passwordOk(request, env) {
+  const enc = new TextEncoder();
+  const got = enc.encode((request.headers.get("authorization") || "").replace(/^Bearer /, ""));
+  const want = enc.encode(encodeURIComponent(env.APP_PASSWORD));
+  return got.byteLength === want.byteLength && crypto.subtle.timingSafeEqual(got, want);
+}
 
 async function scan(request, env) {
   // Requiring JSON also stops other websites from posting here: browsers block it without CORS.
@@ -21,7 +42,7 @@ async function scan(request, env) {
   if (Number(request.headers.get("content-length") || 0) > MAX_BYTES) return fail(413, "Those photos are too large. Try fewer at once.");
 
   if (env.SCAN_LIMIT) {
-    const { success } = await env.SCAN_LIMIT.limit({ key: request.headers.get("cf-connecting-ip") || "local" });
+    const { success } = await env.SCAN_LIMIT.limit({ key: visitor(request) });
     if (!success) return fail(429, "That's a lot of scans at once. Wait a minute, then try again.");
   }
 
