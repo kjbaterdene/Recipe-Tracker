@@ -2,13 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker, { clean } from "../src/index.js";
 
-import { timingSafeEqual } from "node:crypto";
-crypto.subtle.timingSafeEqual ??= (a, b) => timingSafeEqual(a, b); // the Workers runtime has this built in
-
 const photo = "data:image/jpeg;base64,AAAA";
 const post = (body, env, headers = {}) => worker.fetch(new Request("http://x/api/scan", {
-  method: "POST", headers: { "content-type": "application/json", authorization: "Bearer pw", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body),
-}), { APP_PASSWORD: "pw", ...env });
+  method: "POST", headers: { "content-type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body),
+}), env);
 const reply = (content, extra) => ({ MODEL: "m", AI: { run: async (model, input) => { reply.input = input; return { choices: [{ message: { content }, ...extra }], usage: { prompt_tokens: 1 } }; } } });
 
 test("returns the recipe and sends every photo", async () => {
@@ -39,11 +36,3 @@ test("flags a cut-off recipe", async () => {
   assert.equal((await (await post({ images: [[photo]] }, reply("# Pie", { finish_reason: "length" }))).json()).truncated, true);
 });
 test("clean leaves plain Markdown alone", () => assert.equal(clean("# A\n\n- b"), "# A\n\n- b"));
-test("everything needs the password", async () => {
-  const get = (env, auth) => worker.fetch(new Request("http://x/api/recipes", { headers: auth ? { authorization: auth } : {} }), env);
-  assert.equal((await get({})).status, 503); // no password set: closed, not open
-  assert.equal((await get({ APP_PASSWORD: "" }, "Bearer ")).status, 503);
-  assert.equal((await get({ APP_PASSWORD: "pw" })).status, 401);
-  assert.equal((await get({ APP_PASSWORD: "pw" }, "Bearer pX")).status, 401);
-  assert.equal((await post({ images: [[photo]] }, reply("# x"), { authorization: "Bearer no" })).status, 401);
-});

@@ -71,9 +71,6 @@ h2::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 
 .thumb { background: none; border: 0; border-radius: 12px; line-height: 0; }
 
-#login { max-width: 480px; }
-#login label { margin-top: 32px; }
-
 /* Recipe list */
 #recipes { margin-top: 48px; }
 .list { list-style: none; margin-bottom: 14px; }

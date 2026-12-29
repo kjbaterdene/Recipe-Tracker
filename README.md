@@ -13,13 +13,12 @@ npm install
 npm run demo
 ```
 
-`demo` needs no account. It doesn't read photos: every scan returns the same sample recipe. The password is `demo`, and its recipes are kept apart in a local database.
+`demo` needs no account. It doesn't read photos: every scan returns the same sample recipe. Its recipes are kept apart in a local database.
 
 To read real photos, sign in to Cloudflare once and use `dev` instead. Local scans use your real daily AI allowance.
 
 ```
 npx wrangler login
-cp .dev.vars.example .dev.vars
 npm run dev
 ```
 
@@ -30,8 +29,7 @@ Once the deployed site is behind Cloudflare Access, `npm run dev` also needs [cl
 ## Deploy
 
 1. `npm run deploy`, or import the repo under **Workers & Pages → Create → Import a repository**. The database is created on the first deploy.
-2. **Set a password:** open the Worker → **Settings → Variables and Secrets → Add**. Choose type **Secret** and name it `APP_PASSWORD`. Until it's set, the site refuses to read or save anything.
-3. **Turn on Cloudflare Access:** open the Worker → **Access → Enable Access**, choose **All traffic**, and allow only your own email.
+2. **Turn on Cloudflare Access:** open the Worker → **Access**, choose **All traffic**, and allow only your own email. The app has no sign-in of its own, so without Access anyone with the address could read, change or delete your recipes and use up your AI allowance.
 
 ## Effect on the Cloudflare free plan
 

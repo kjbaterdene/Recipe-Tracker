@@ -1,6 +1,6 @@
 {
   // `npm run demo`: runs on your computer with no Cloudflare account.
-  // Photos are never read; every scan returns the same sample recipe. The password is "demo".
+  // Photos are never read; every scan returns the same sample recipe.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "recipe-tracker-demo",
   "main": "src/index.js",
@@ -10,5 +10,5 @@
     "run_worker_first": ["/api/*"]
   },
   "d1_databases": [{ "binding": "DB", "database_name": "recipe-tracker-demo" }],
-  "vars": { "DEMO": "1", "APP_PASSWORD": "demo" }
+  "vars": { "DEMO": "1" }
 }

@@ -1,17 +1,8 @@
-// Talks to the Worker. The password is kept on this device and sent with each request.
-
-export const password = {
-  get: () => { try { return localStorage.getItem("password") || ""; } catch { return memory; } },
-  set: v => { memory = v; try { localStorage.setItem("password", v); } catch {} },
-};
-let memory = "";
-
-export async function api(path, options = {}, attempt = password.get()) {
-  // encodeURIComponent, because a header can't hold every character a password can.
-  const res = await fetch("/api/" + path, { ...options, headers: { authorization: "Bearer " + encodeURIComponent(attempt), ...options.headers } });
+// Talks to the Worker. Cloudflare Access handles signing in, before any request gets there.
+export async function api(path, options) {
+  const res = await fetch("/api/" + path, options);
   if (res.ok) return res;
   const data = await res.json().catch(() => null);
-  if (res.status === 401) dispatchEvent(new Event("signed-out"));
   throw Object.assign(new Error(data?.error || "Something went wrong. Try again."), { status: res.status });
 }
 export const send = (method, body) => ({ method, body: JSON.stringify(body), headers: { "content-type": "application/json" } });

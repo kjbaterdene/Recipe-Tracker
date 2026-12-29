@@ -7,14 +7,10 @@ const MAX_BYTES = 6_000_000; // whole request; the page sends well under 4 MB
 const json = (data, status = 200) => Response.json(data, { status, headers: { "cache-control": "no-store" } });
 const fail = (status, error) => json({ error }, status);
 
+// There is no sign-in here: Cloudflare Access must cover this Worker (see README).
 export default {
   async fetch(request, env) {
     const [, , area, ...path] = new URL(request.url).pathname.split("/");
-    if (!env.APP_PASSWORD) return fail(503, "This site has no password set yet. Add the APP_PASSWORD secret in Cloudflare.");
-    if (!passwordOk(request, env)) {
-      const slow = env.SCAN_LIMIT && !(await env.SCAN_LIMIT.limit({ key: "password:" + visitor(request) })).success;
-      return slow ? fail(429, "Too many tries. Wait a minute, then try again.") : fail(401, "That password isn't right.");
-    }
     try {
       if (area === "recipes") return await recipes(request, env, path);
       if (area !== "scan" || path.length) return fail(404, "Not found.");
@@ -28,13 +24,6 @@ export default {
 };
 
 const visitor = request => request.headers.get("cf-connecting-ip") || "local";
-
-function passwordOk(request, env) {
-  const enc = new TextEncoder();
-  const got = enc.encode((request.headers.get("authorization") || "").replace(/^Bearer /, ""));
-  const want = enc.encode(encodeURIComponent(env.APP_PASSWORD));
-  return got.byteLength === want.byteLength && crypto.subtle.timingSafeEqual(got, want);
-}
 
 async function scan(request, env) {
   // Requiring JSON also stops other websites from posting here: browsers block it without CORS.

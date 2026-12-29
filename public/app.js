@@ -1,7 +1,7 @@
 import { emptyRecipe, parseRecipe, toMarkdown, toHtml, recipeKind, kindIcon, unclearCount, fileName, titleCase, fixTitles, markDoubts } from "./recipe.js";
 import { FULL, isFull, turnCrop, render, strips, cropPhoto } from "./photo.js";
 import { saveRecipe, savePhotos, deletePhotos, deleteRecipe, loadRecipes } from "./store.js";
-import { api, send, password, upload, list, download, erase } from "./cloud.js";
+import { api, send, upload, list, download, erase } from "./cloud.js";
 
 const $ = id => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
@@ -152,7 +152,7 @@ async function read(recipe) {
     recipe.state = "ready";
   } catch (e) {
     recipe.state = "failed";
-    recipe.error = e instanceof TypeError ? "Can't reach the server. Check your connection." : e.message;
+    recipe.error = e instanceof TypeError ? "Can't reach the server. Check your connection, or reload the page to sign in again." : e.message;
   }
   delete recipe.abort;
   if (!recipes.includes(recipe)) return pump(); // removed while it was being read
@@ -309,7 +309,6 @@ function saySync(problem = "") {
 
 async function sync() {
   if (syncing) { again = true; return; }
-  if (!password.get()) return;
   syncing = true;
   try {
     for (const id of erased()) { await erase(id); setErased(erased().filter(x => x !== id)); }
@@ -321,7 +320,8 @@ async function sync() {
     saySync();
   } catch (e) {
     saySync(e.status ? `Not saved yet. ${e.message}` : "Not saved to Cloudflare yet, but kept on this device. Check your connection or reload the page.");
-    if (e.status !== 401) { clearTimeout(timer); timer = setTimeout(sync, 30_000); }
+    clearTimeout(timer);
+    timer = setTimeout(sync, 30_000);
   }
   syncing = false;
   if (again) { again = false; syncSoon(0); }
@@ -347,24 +347,6 @@ async function pull() {
 addEventListener("online", () => syncSoon(0));
 document.addEventListener("visibilitychange", () => syncSoon(0)); // send edits when leaving, get news when returning
 
-/* ---------- Password ---------- */
-const showLogin = on => { $("login").hidden = !on; $("app").hidden = on; if (on) $("password").focus(); };
-addEventListener("signed-out", () => { if ($("login").hidden) showLogin(true); });
-$("login").onsubmit = async e => {
-  e.preventDefault();
-  const tried = $("password").value;
-  $("enter").disabled = true;
-  $("login-error").textContent = "";
-  try {
-    await api("recipes", {}, tried);
-    password.set(tried);
-    $("password").value = "";
-    showLogin(false);
-    sync();
-  } catch (e) { $("login-error").textContent = e.status ? e.message : "Can't reach the server. Check your connection."; }
-  $("enter").disabled = false;
-};
-
 /* ---------- Start ---------- */
 drawTray();
 try {
@@ -382,4 +364,4 @@ try {
   if (draft) { addRecipe({ md: draft, state: "ready", seen: true }); localStorage.removeItem("recipe-draft"); }
 } catch {}
 drawList();
-if (password.get()) { saySync(); sync(); } else showLogin(true);
+syncSoon(0);
