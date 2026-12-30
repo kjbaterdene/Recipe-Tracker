@@ -82,10 +82,10 @@ export function toMarkdown(r) {
 }
 
 const esc = s => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const inline = s => esc(s)
+export const inline = s => esc(s)
   .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
   .replace(/\*(.+?)\*/g, "<em>$1</em>")
-  .replace(/\[\?\]/g, '<mark title="Hard to read in the photo">?</mark>');
+  .replace(/\[\?\]/g, '<mark title="Check this amount">?</mark>');
 
 // The food type picks the icon and colour of the recipe's header. First match wins; style.css has the colours.
 const KINDS = [
@@ -102,6 +102,12 @@ const KINDS = [
 ];
 const kindOf = type => KINDS.find(([, words]) => words.test(type.toLowerCase()));
 export const kindIcon = type => `<svg viewBox="0 0 24 24" aria-hidden="true">${(type ? kindOf(type) : KINDS.at(-1))[2]}</svg>`;
+// The nearest of the app's own types for a website's category, or nothing if it isn't clear.
+export function recipeType(category) {
+  if (/\bmain|dinner|entr[eé]e|lunch|supper/i.test(category)) return "Main";
+  const kind = category && kindOf(category)[0];
+  return !kind || kind === "main" ? "" : kind[0].toUpperCase() + kind.slice(1);
+}
 export const recipeKind = md => kindOf(parseRecipe(md).type)?.[0] || "";
 
 // Covers what recipes use: headings, lists, bold, italics. All other text is escaped, so it can't inject HTML.
