@@ -1,54 +1,105 @@
-# Recipe Tracker
+<h1 align="center">Recipe <em>Tracker</em></h1>
 
-Photograph a recipe or paste a link to one, fix what was hard to read, then print it or download it as Markdown. Recipes are saved in your own Cloudflare account and show up on all your devices.
+<p align="center">
+  <b>Turn cookbook pages, recipe cards and links into one clean recipe book.</b><br>
+  Easy to read while you cook, and easy to print.<br>
+  Runs free in your own Cloudflare account.
+</p>
 
-Photos are shrunk in the browser and read by a vision model on Cloudflare Workers AI. Finished recipes are saved as Markdown in a Cloudflare D1 database. Photos are never stored there: they stay on the device that took them until you've checked the recipe, then they're removed. Each device also keeps a copy.
+<p align="center">
+  <img src="docs/hero.png" alt="Recipe Tracker on a phone: the recipe book, a recipe, cook mode with the current step highlighted, and dark mode" width="100%">
+</p>
 
-## What it does
+---
 
-- **Convert a link:** paste a recipe's web address. Most recipe sites include the recipe as data, which is copied without using any AI. Other pages are read by the AI. Some sites block apps; for those, add a screenshot as a photo.
-- **Measurements** are always written the same way: tsp, tbsp, cup, fl oz, oz, lb, g, kg, ml, L, pint, quart, gallon. Amounts are never converted.
-- **Cook mode** has large text, keeps the screen on, crosses off ingredients and highlights the step you're on. On a computer, click a time in a step to start a small timer.
-- **Search** by name or ingredient, filter by type, and sort by newest or A to Z.
-- **Scale** a recipe from half to triple, then print it. The saved recipe doesn't change. Amounts it can't place are marked `?`, and directions aren't scaled.
-- **Print all** prints every recipe, or just the ones a search found, in alphabetical order.
-- **Download all** saves a `.zip` of plain `.md` files. **Import** reads those back, or any other `.md` files, and skips ones you already have.
-- **Works offline.** The app opens without a connection and sends your edits later. Reading photos needs a connection. To install it on a phone, use the browser's "Add to Home Screen".
+## See it in action
 
-## How recipes are kept safe
+<p align="center">
+  <img src="docs/demo.gif" alt="Adding a photo of a recipe card, opening the finished recipe, then crossing off ingredients and moving through the steps in cook mode" width="320">
+</p>
 
-- **Removed recipes** can be undone straight away, or restored from **Recently removed** for 30 days. After that their text is erased.
-- **Edits on two devices:** if both changed the same recipe, both versions are kept for you to compare.
-- **Lost data:** if recipes disappear from Cloudflare without being removed, each device keeps its copy and asks what to do.
+Take a photo of a recipe or **paste a link**, check anything marked `[?]`, then **cook from it, print it or download it**. Your book stays in sync on all your devices.
 
-You can photograph the next recipe while earlier ones are being read. Two are read at a time and the rest wait their turn.
+## Features
 
-## Run it on your computer
+- **Photo to recipe.** Photograph a cookbook page, handwritten card or screenshot, up to 4 photos per recipe. Crop or rotate first, and add the next recipe while earlier ones are being read.
+- **Link to recipe.** Paste a web address. Most recipe sites include the recipe as data, so it's copied without using any AI. Some sites block apps; for those, add a screenshot instead.
+- **Shows what it's unsure of.** Every photo is read twice, and amounts that don't match are marked `[?]` next to the original photo, so you know what to check.
+- **Cook mode.** Large text, a screen that stays on, ingredients you can cross off and the current step highlighted. On a computer, click a time in a step to start a small timer.
+- **Scale it.** Go from half to triple, then cook from it or print it. The saved recipe doesn't change.
+- **Find it fast.** Search by name or ingredient, filter by type, and sort by newest or A to Z.
+- **Consistent measurements.** Always tsp, tbsp, cup, oz, lb, g and so on, however the original wrote them. Amounts are never converted.
+- **Print one or the whole book.** Print all goes in alphabetical order, or prints just what a search found.
+- **Plain files.** Every recipe is Markdown. Download one, or all of them as a `.zip`, and import `.md` or `.zip` files back in.
+- **Installs like an app.** Its own icon, full screen, light and dark mode, and it still opens offline.
 
-```
+## Screenshots
+
+| Add a photo or link | Check it against the original | Edit anything |
+|:---:|:---:|:---:|
+| <img src="docs/photo.png" width="240" alt="Add recipes tab with a photo of a recipe card ready to read"> | <img src="docs/check.png" width="240" alt="A finished recipe with the original photo above it and a note about uncertain amounts"> | <img src="docs/edit.png" width="240" alt="Editing a recipe's name, type, servings, cook time and ingredients"> |
+
+| Search by ingredient | Scale the amounts | Cook step by step |
+|:---:|:---:|:---:|
+| <img src="docs/search.png" width="240" alt="Searching the recipe book for lemon"> | <img src="docs/scale.png" width="240" alt="A recipe with its ingredients doubled"> | <img src="docs/cook.png" width="240" alt="Cook mode with the second step highlighted"> |
+
+| Cook mode on a computer, with timers |
+|:---:|
+| <img src="docs/desktop.png" width="740" alt="Cook mode on a wide screen with ingredients beside the directions and two small timers in the header"> |
+
+<sub>Screenshots use made-up sample data and demo mode, which returns a sample recipe instead of reading the photo.</sub>
+
+## Host your own
+
+You need a free Cloudflare account and a fork of this repo.
+
+1. **Deploy:** in the Cloudflare dashboard, go to **Workers & Pages → Create → Import a repository** and pick your fork. Keep the defaults and deploy. The database it needs is created automatically.
+2. **Turn on Cloudflare Access (required):** open the Worker → **Access → Enable Access**. Choose **All traffic** and allow only your own email.
+
+Open your Worker's URL and sign in through Access. That's it. Every push to `main` redeploys automatically.
+
+> [!IMPORTANT]
+> **Don't skip Access.** The app has no sign-in of its own. Without Access, anyone who finds your URL can read, change or delete your recipes and use up your AI allowance. It's free for personal use.
+
+## Install on your phone
+
+Open your Worker's URL on your phone and sign in.
+
+- **Android (Chrome):** tap **Add recipes → Install the app**. If the button isn't there, use Chrome's **⋮** menu → **Install app**.
+- **iPhone (Safari):** tap **Share** → **Add to Home Screen**.
+
+The installed app opens full screen and works offline with the copy saved on your phone. Edits sync the next time you're online. Reading photos and links needs a connection.
+
+## Your data
+
+- Recipes are stored as Markdown in a **Cloudflare D1 database in your own account**, plus a copy on each of your devices. You can browse them in the dashboard under **Storage & databases → D1**.
+- **Photos are never stored in Cloudflare.** They're shrunk in your browser and sent to Cloudflare's AI to be read. The originals stay on your device until you've checked the recipe, then they're removed.
+- **Removed a recipe?** Undo it right away, or restore it from **Recently removed** for 30 days. After that its text is erased.
+- **Edited on two devices at once?** Both versions are kept for you to compare.
+- **Recipes missing from Cloudflare?** Each device keeps its copy and asks what to do.
+- To move your book somewhere else, use **Download all**, then **Import** the `.zip` in the other copy.
+
+## Develop locally
+
+```sh
 npm install
 npm run demo
 ```
 
-`demo` needs no account. It doesn't read photos: every scan returns the same sample recipe. Its recipes are kept apart in a local database.
+Demo mode needs no account. It doesn't read photos: every scan returns the same sample recipe, and its recipes are kept in a separate local database.
 
-To read real photos, sign in to Cloudflare once and use `dev` instead. Local scans use your real daily AI allowance.
+To read real photos, sign in to Cloudflare once and use `dev` instead. This uses your real daily AI allowance.
 
-```
+```sh
 npx wrangler login
 npm run dev
 ```
 
-Once the deployed site is behind Cloudflare Access, `npm run dev` also needs [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/installation) installed.
+If your deployed site is behind Cloudflare Access, `npm run dev` also needs [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/installation) installed.
 
-`npm test` checks the recipe format, measurements, timers, scaling, backups, reading web pages and the Worker. When you add a file to `public`, list it in `public/sw.js` too, so it works offline.
+The app is plain JavaScript in `public`, with no build step. The Worker that reads photos and stores recipes is in `src`. Run `npm test` before you push. When you add a file to `public`, list it in `public/sw.js` too, so it works offline.
 
-## Deploy
-
-1. `npm run deploy`, or import the repo under **Workers & Pages → Create → Import a repository**. The database is created on the first deploy.
-2. **Turn on Cloudflare Access:** open the Worker → **Access**, choose **All traffic**, and allow only your own email. The app has no sign-in of its own, so without Access anyone with the address could read, change or delete your recipes and use up your AI allowance.
-
-## Effect on the Cloudflare free plan
+## What it uses on the free plan
 
 Limits checked 27 December 2026: [Workers](https://developers.cloudflare.com/workers/platform/limits/), [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/). They're shared by every Worker in the account and reset at midnight UTC.
 
